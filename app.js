@@ -64,10 +64,12 @@ function registrarPago(id,fecha,monto,nota,extraMode,file){
  const excesoNoDescontado=extraMode==='gastos'?excesoFact:0;
  const montoDescontado=Math.max(0,monto-excesoNoDescontado);
  let tipo;
+ const saldoPrev=d.saldoTotal??d.montoTotal;
  if(excesoFact>0&&extraMode==='gastos')tipo='PAGO FACTURADO + GASTOS/INTERESES';
  else if(excesoFact>0&&extraMode==='abono')tipo='PAGO FACTURADO + ABONO';
  else if(monto<min)tipo='ABONO';
  else if(fact>0&&monto>=fact)tipo='PAGO FACTURADO';
+ else if(min<=0&&fact<=0&&monto<saldoPrev)tipo='ABONO';
  else if(monto>min)tipo='PAGO SUPERIOR AL PAGO MINIMO E INFERIOR AL PAGO MENSUAL';
  else tipo='PAGO MINIMO';
  const p={id:uid(),deudaId:d.id,deuda:d.nombre,persona:d.persona,fecha,monto,tipo,nota:nota||'',montoDescontado,excesoNoDescontado,extraMode:extraMode||'',compPdf:false,compPath:null,archivado:false};
@@ -419,6 +421,7 @@ function openEditPago(id){
    else if(exceso>0&&extraMode==='abono')tipo='PAGO FACTURADO + ABONO';
    else if(d&&monto<min)tipo='ABONO';
    else if(fact>0&&monto>=fact)tipo='PAGO FACTURADO';
+   else if(d&&min<=0&&fact<=0&&monto<(d.saldoTotal??d.montoTotal))tipo='ABONO';
    else tipo=p.tipo;
    p.fecha=fecha;p.monto=monto;p.nota=nota;p.tipo=tipo;p.montoDescontado=desc;p.excesoNoDescontado=noDesc;p.extraMode=extraMode||'';
    if(d){
