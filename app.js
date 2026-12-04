@@ -34,7 +34,7 @@ let pagoFiltroMes='todos',pagoFiltroTipo='todos',pagoFiltroAcreedor='todos',pago
 function load(){try{const s=localStorage.getItem(LS);return s?JSON.parse(s):null;}catch(e){return null;}}
 function save(){db.updatedAt=Date.now();if(!_auto)db.esSeed=false;localStorage.setItem(LS,JSON.stringify(db));guardarBackup();pushFB();}
 function dbValida(d){return !!(d&&Array.isArray(d.deudas)&&Array.isArray(d.pagos)&&Array.isArray(d.cuentas)&&Array.isArray(d.acreedores)&&Array.isArray(d.gastos));}
-function completarDB(d){d.ajustes=d.ajustes||{diasAviso:5};d.fb=d.fb||{config:'',activo:false};d.personas=d.personas||['Ricardo','Elías'];d.categorias=d.categorias||[];d.tarjetas=d.tarjetas||[];d.cargos=d.cargos||[];d.ingresos=d.ingresos||[];d.presupuestos=d.presupuestos||[];d.metas=d.metas||[];return d;}
+function completarDB(d){d.ajustes=d.ajustes||{diasAviso:5};d.fb=d.fb||{config:'',activo:false};d.personas=d.personas||['Ricardo','Elías'];d.categorias=d.categorias||[];d.tarjetas=d.tarjetas||[];d.cargos=d.cargos||[];d.ingresos=d.ingresos||[];d.presupuestos=d.presupuestos||[];d.metas=d.metas||[];(d.pagos||[]).forEach(p=>{if(p.archivado===undefined)p.archivado=!!p.archivada;});return d;}
 function init(){
  let d=load();
  if(!dbValida(d)){try{const b=JSON.parse(localStorage.getItem(LS_BACKUP)||'null');if(b&&dbValida(b.db))d=b.db;}catch(e){}}
