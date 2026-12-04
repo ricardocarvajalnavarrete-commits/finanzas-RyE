@@ -276,6 +276,8 @@ function renderDashboard(){
  <div class="card"><h3>🚨 Alertas</h3>${alertas.join('')}</div>`;
 }
 function selAcreedor(tipo,val){const opts=db.acreedores.filter(a=>a.tipo===tipo).map(a=>[a.id,a.nombre]);opts.push(['__new','➕ Añadir nuevo…']);return sel('f_acreedor','Acreedor',opts,val);}
+function mpOptsList(){return [['','-- Sin medio de pago --'],...db.tarjetas.filter(t=>!t.archivada).map(t=>[t.id,(t.persona||'')+' · '+(t.entidad||'')+' · '+(t.tipo||'')+' · '+(t.numero||'')+(t.nombre?' · '+t.nombre:'')])];}
+function mpLabel(id){const t=db.tarjetas.find(x=>x.id===id);return t?((t.persona||'')+' · '+(t.entidad||'')+' · '+(t.tipo||'')+' · '+(t.numero||'')+(t.nombre?' ('+t.nombre+')':'')):'—';}
 function formDeuda(d={}){
  const ct=d.conTipo||'financiera';
  const ac=acById(d.acreedorId)||{};
@@ -292,7 +294,7 @@ function formDeuda(d={}){
  ${inp('f_fact','Facturado mes ($)',d.montoFacturadoMes??'','number')}
  <div class="chk-row"><input type="checkbox" id="f_pm_chk" ${d.tienePagoMinimo?'checked':''}><span>Pago mínimo ($)</span><input type="number" id="f_pm" value="${d.pagoMinimo??''}" ${d.tienePagoMinimo?'':'disabled'}></div>
  <div class="row2">${inp('f_venc','Vencimiento',d.vencimiento||'','date',d.sinVencimiento?'disabled':'')}<label class="chk"><input type="checkbox" id="f_sinv" ${d.sinVencimiento?'checked':''}> Sin vencimiento</label></div>
- ${sel('f_estado','Estado',estOpts,d.estado||'vigente')}
+ ${sel('f_mp','Medio de pago (tarjeta)',mpOptsList(),d.medioPagoId!==undefined?(d.medioPagoId||''):((acById(d.acreedorId)||db.acreedores.find(a=>a.tipo===ct)||{}).medioPagoId||''))}  ${sel('f_estado','Estado',estOpts,d.estado||'vigente')}
  ${inp('f_notas','Notas',d.notas||'')}
  <label class="fld"><span>📄 Estado de cuenta PDF (opcional)</span><input type="file" id="f_pdf" accept="application/pdf,.pdf"></label>
  <div class="frm-btns"><button type="submit" class="btn pri">💾 Guardar</button><button type="button" class="btn" data-act="close-modal">Cancelar</button></div>
@@ -301,6 +303,7 @@ function formDeuda(d={}){
 function bindDeudaForm(orig){
  const f=$('#frm_deuda');
 
+ const mpSync=()=>{const mp=$('#f_mp');if(!mp)return;const def=(acById($('#f_acreedor').value)||{}).medioPagoId||'';const prevDef=mp.getAttribute('data-def')||'';const cur=mp.value;if(mp.getAttribute('data-touched')!=='1'&&(cur===''||cur===prevDef)){mp.value=def;}mp.setAttribute('data-def',def);};
  const refreshCod=()=>{
   const wrap=$('#codcli-wrap');if(!wrap)return;
   if($('#f_con').value!=='empresa'){wrap.innerHTML='';return;}
@@ -313,11 +316,11 @@ function bindDeudaForm(orig){
   const div=document.createElement('div');
   div.innerHTML=selAcreedor($('#f_con').value,orig.acreedorId||'');
   lab.replaceWith(div.firstChild);
-  $('#f_acreedor').onchange=refreshCod;
+  $('#f_acreedor').onchange=()=>{refreshCod();mpSync();};
   refreshCod();
  };
 
- $('#f_acreedor').onchange=refreshCod;
+ $('#f_acreedor').onchange=()=>{refreshCod();mpSync();};
  $('#f_pm_chk').onchange=e=>$('#f_pm').disabled=!e.target.checked;
  $('#f_sinv').onchange=e=>{$('#f_venc').disabled=e.target.checked;};
 
@@ -338,9 +341,9 @@ function bindDeudaForm(orig){
    sinVencimiento:$('#f_sinv').checked,
    vencimiento:$('#f_sinv').checked?null:($('#f_venc').value||null),
    estado:$('#f_estado').value,
-   notas:$('#f_notas').value
+   notas:$('#f_notas').value,
+   medioPagoId:$('#f_mp')?$('#f_mp').value:''
   };
-
   if(!v.nombre)return toast('⚠️ Escribe un nombre');
 
   const codCli=$('#f_codcli')?$('#f_codcli').value.trim():'';
@@ -386,7 +389,7 @@ function openPagoModal(id){const d=debtById(id);if(!d)return;const min=d.sinVenc
  if(f&&f.type!=='application/pdf'&&!f.name.toLowerCase().endsWith('.pdf'))return toast('⚠️ El comprobante debe ser PDF');
  closeModal();confirmarPago(id,fecha,monto,nota,f);};}
 function renderDeudas(){const reps=deudasRepresentativas();const orden={morosa:0,vigente:1,pagada:2};let list=db.deudas.filter(d=>deudaVerArch?d.archivada:!d.archivada);if(deudaFilter!=='todas')list=list.filter(d=>d.estado===deudaFilter);  const acs=[...new Set(db.deudas.filter(d=>!d.archivada).map(d=>{const a=acById(d.acreedorId);return a?a.nombre:'';}).filter(Boolean))].sort();  const qd=deudaBusca.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();  list=list.filter(d=>{const a=acById(d.acreedorId);const an=a?a.nombre:'';if(deudaFiltroAc!=='todos'&&an!==deudaFiltroAc)return false;if(qd){const txt=((d.nombre||'')+' '+(an||'')+' '+(d.notas||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!txt.includes(qd))return false;}return true;});  list.sort((a,b)=>orden[a.estado]-orden[b.estado]||(diasMora(b)||0)-(diasMora(a)||0));
- const cards=list.map(d=>{const ac=acById(d.acreedorId);const rest=cicloRestante(d);const dComp=db.pagos.some(x=>x.deudaId===d.id&&(x.compPdf||x.compPath));const esHist=!d.archivada&&d.estado!=='pagada'&&!reps.has(d.id);return `<div class="card debt ${d.estado==='morosa'?'m':d.estado==='pagada'?'p':''} ${esHist?'hist':''}"><div class="top"><span class="name">${esc(d.nombre)}${esHist?' <span class="badge b-hist" title="Hay una deuda más reciente de este mismo acreedor: no suma en los totales">⚠️ Histórica</span>':''}</span><span class="row" style="gap:6px"><span class="badge b-${d.estado}">${d.estado.toUpperCase()}</span>${moraChip(d)}</span></div><div class="mut">${esc(d.persona)} · ${esc(d.tipoDeuda)} · ${esc(ac?ac.nombre:'—')}</div><div class="data"><span>💵 Total: <b>${fmt(d.montoTotal)}</b></span><span>📉 Saldo: <b>${fmt(d.saldoTotal??d.montoTotal)}</b></span><span>🧾 Facturado: <b>${fmt(d.montoFacturadoMes)}</b></span><span>⬇️ Mínimo: <b>${fmt(minPago(d))}</b></span><span>📅 Vence: <b>${d.sinVencimiento?'Sin venc.':dstr(d.vencimiento)}</b></span><span>👛 Saldo mín.: ${rest<=0?'<span class="al-dia">Al Día ✅</span>':'<b class="err">'+fmt(rest)+'</b>'}</span><span>💼 Pendiente: <b>${fmt(saldoTotalPendiente(d))}</b></span></div><div class="acts">${d.estado!=='pagada'&&!d.archivada?`<button class="btn pri mini" data-act="pago" data-id="${d.id}">💰 Pago</button>`:''}${!d.archivada?`<button class="btn mini" data-act="edit-deuda" data-id="${d.id}">✏️</button><button class="btn mini" data-act="dup-mes" data-id="${d.id}" title="Duplicar p/ próximo mes">🔁 +1 mes</button><button class="btn mini" data-act="doc-deuda" data-id="${d.id}" title="Estado de cuenta PDF">${docIcon(!!(d.docPdf||d.docPath))}</button><button class="btn mini" data-act="comp-deuda" data-id="${d.id}" title="Comprobante de pago PDF">${compIcon(dComp)}</button><button class="btn mini" data-act="arch-deuda" data-id="${d.id}">📦</button>`:`<button class="btn mini" data-act="rest-deuda" data-id="${d.id}">♻️</button><button class="btn mini" data-act="doc-deuda" data-id="${d.id}" title="Estado de cuenta PDF">${docIcon(!!(d.docPdf||d.docPath))}</button><button class="btn mini" data-act="comp-deuda" data-id="${d.id}" title="Comprobante de pago PDF">${compIcon(dComp)}</button><button class="btn warn mini" data-act="del-deuda" data-id="${d.id}">🗑️</button>`}</div></div>`;}).join('');
+ const cards=list.map(d=>{const ac=acById(d.acreedorId);const rest=cicloRestante(d);const dComp=db.pagos.some(x=>x.deudaId===d.id&&(x.compPdf||x.compPath));const esHist=!d.archivada&&d.estado!=='pagada'&&!reps.has(d.id);return `<div class="card debt ${d.estado==='morosa'?'m':d.estado==='pagada'?'p':''} ${esHist?'hist':''}"><div class="top"><span class="name">${esc(d.nombre)}${esHist?' <span class="badge b-hist" title="Hay una deuda más reciente de este mismo acreedor: no suma en los totales">⚠️ Histórica</span>':''}</span><span class="row" style="gap:6px"><span class="badge b-${d.estado}">${d.estado.toUpperCase()}</span>${moraChip(d)}</span></div><div class="mut">${esc(d.persona)} · ${esc(d.tipoDeuda)} · ${esc(ac?ac.nombre:'—')}${d.medioPagoId?' · 💳 '+esc(mpLabel(d.medioPagoId)):''}</div><div class="data"><span>💵 Total: <b>${fmt(d.montoTotal)}</b></span><span>📉 Saldo: <b>${fmt(d.saldoTotal??d.montoTotal)}</b></span><span>🧾 Facturado: <b>${fmt(d.montoFacturadoMes)}</b></span><span>⬇️ Mínimo: <b>${fmt(minPago(d))}</b></span><span>📅 Vence: <b>${d.sinVencimiento?'Sin venc.':dstr(d.vencimiento)}</b></span><span>👛 Saldo mín.: ${rest<=0?'<span class="al-dia">Al Día ✅</span>':'<b class="err">'+fmt(rest)+'</b>'}</span><span>💼 Pendiente: <b>${fmt(saldoTotalPendiente(d))}</b></span></div><div class="acts">${d.estado!=='pagada'&&!d.archivada?`<button class="btn pri mini" data-act="pago" data-id="${d.id}">💰 Pago</button>`:''}${!d.archivada?`<button class="btn mini" data-act="edit-deuda" data-id="${d.id}">✏️</button><button class="btn mini" data-act="dup-mes" data-id="${d.id}" title="Duplicar p/ próximo mes">🔁 +1 mes</button><button class="btn mini" data-act="doc-deuda" data-id="${d.id}" title="Estado de cuenta PDF">${docIcon(!!(d.docPdf||d.docPath))}</button><button class="btn mini" data-act="comp-deuda" data-id="${d.id}" title="Comprobante de pago PDF">${compIcon(dComp)}</button><button class="btn mini" data-act="arch-deuda" data-id="${d.id}">📦</button>`:`<button class="btn mini" data-act="rest-deuda" data-id="${d.id}">♻️</button><button class="btn mini" data-act="doc-deuda" data-id="${d.id}" title="Estado de cuenta PDF">${docIcon(!!(d.docPdf||d.docPath))}</button><button class="btn mini" data-act="comp-deuda" data-id="${d.id}" title="Comprobante de pago PDF">${compIcon(dComp)}</button><button class="btn warn mini" data-act="del-deuda" data-id="${d.id}">🗑️</button>`}</div></div>`;}).join('');
  $('#ct-deudas').innerHTML=`<div class="row between"><h2>💳 Deudas</h2><span class="row"><button class="btn" data-act="img2pdf" title="Convertir imagen a PDF">🖼️→</button><button class="btn ${deudaVerArch?'soft':'pri'}" data-act="toggle-arch-deudas">📦</button><button class="btn pri" data-act="new-deuda">➕ Nueva</button></span></div><div class="filters">${['todas','vigente','morosa','pagada'].map(f=>`<button class="nbtn ${deudaFilter===f?'on':''}" data-act="filter-deuda" data-id="${f}">${f==='todas'?'Todas':f+'s'}</button>`).join('')}</div>  <div class="row" style="gap:8px;margin:0 0 10px;flex-wrap:wrap"><input id="f-d-busca" class="btn" style="max-width:260px;text-align:left" placeholder="🔍 Buscar deuda o acreedor…" value="${esc(deudaBusca)}"><select id="f-d-ac" class="btn" style="max-width:240px"><option value="todos">🏦 Acreedor: todos</option>${acs.map(a=>`<option value="${esc(a)}" ${a===deudaFiltroAc?'selected':''}>${esc(a)}</option>`).join('')}</select>${(deudaBusca||deudaFiltroAc!=='todos')?`<button class="btn soft" data-act="clear-deuda-filtros">✖ Limpiar</button>`:''}</div>${cards||'<div class="card"><p class="mut">Sin deudas.</p></div>'}`;
  $('#f-d-busca').addEventListener('input',e=>{deudaBusca=e.target.value;renderDeudas();const el=$('#f-d-busca');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}});
  $('#f-d-ac').onchange=e=>{deudaFiltroAc=e.target.value;renderDeudas();};
@@ -624,7 +627,7 @@ function revisarRecordatorios(){if(!('Notification'in window)||Notification.perm
 /* ============================== EXCEL ============================== */
 function cargarXLSX(){return new Promise((res,rej)=>{if(window.XLSX)return res();const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>res();s.onerror=()=>rej(new Error('sin-cdn'));document.head.appendChild(s);});}
 async function exportarExcel(){toast('⏳ Generando…');try{await cargarXLSX();}catch(e){return toast('❌ Sin conexión');}const X=XLSX,wb=X.utils.book_new(),hoy=today(),mes=hoy.slice(0,7);const acNom=id=>{const a=db.acreedores.find(x=>x.id===id);return a?a.nombre:'';};
- X.utils.book_append_sheet(wb,X.utils.json_to_sheet(db.deudas.map(d=>({Nombre:d.nombre,Estado:d.estado,Resp:d.persona,Tipo:d.tipoDeuda,Acreedor:acNom(d.acreedorId),Total:d.montoTotal,Saldo:d.saldoTotal??d.montoTotal,Facturado:d.montoFacturadoMes,Minimo:minPago(d),Vencimiento:d.sinVencimiento?'':d.vencimiento}))),'Deudas');
+ X.utils.book_append_sheet(wb,X.utils.json_to_sheet(db.deudas.map(d=>({Nombre:d.nombre,Estado:d.estado,Resp:d.persona,Tipo:d.tipoDeuda,Acreedor:acNom(d.acreedorId),MedioPago:d.medioPagoId?mpLabel(d.medioPagoId):'',Total:d.montoTotal,Saldo:d.saldoTotal??d.montoTotal,Facturado:d.montoFacturadoMes,Minimo:minPago(d),Vencimiento:d.sinVencimiento?'':d.vencimiento}))),'Deudas');
  X.utils.book_append_sheet(wb,X.utils.json_to_sheet(db.pagos.map(p=>({Fecha:p.fecha,Deuda:p.deuda,Monto:p.monto,Descuenta:p.montoDescontado??p.monto,'No descuenta':p.excesoNoDescontado||0,Tipo:p.tipo,Nota:p.nota||''}))),'Pagos');
  X.utils.book_append_sheet(wb,X.utils.json_to_sheet(db.cuentas.map(c=>({Titular:c.persona,Banco:c.banco,Tipo:c.tipo,Numero:c.numero,Moneda:c.moneda,Estado:c.estado}))),'Cuentas');
  X.utils.book_append_sheet(wb,X.utils.json_to_sheet(db.tarjetas.map(t=>({Titular:t.persona,Entidad:t.entidad,Tipo:t.tipo,Formato:t.formato,Numero:t.numero,Vence:t.venc||''}))),'Tarjetas');
