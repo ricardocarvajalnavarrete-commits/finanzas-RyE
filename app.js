@@ -391,7 +391,7 @@ function renderDeudas(){const reps=deudasRepresentativas();const orden={morosa:0
  $('#f-d-busca').addEventListener('input',e=>{deudaBusca=e.target.value;renderDeudas();const el=$('#f-d-busca');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}});
  $('#f-d-ac').onchange=e=>{deudaFiltroAc=e.target.value;renderDeudas();};
 }
-function openEditPago(id){{
+function openEditPago(id){
  const p=db.pagos.find(x=>x.id===id);if(!p)return;
  const tiene=!!(p.compPdf||p.compPath);
  openModal('✏️ Editar pago: '+esc(p.deuda),`<form id="frm_ep">${inp('ep_fecha','Fecha',p.fecha,'date')}${inp('ep_monto','Monto ($)',p.monto,'number')}${inp('ep_nota','Nota adicional (opcional)',p.nota||'')}<div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><button type="button" class="btn" id="ep-ver" ${tiene?'':'disabled'}>🧾 Ver comprobante</button><button type="button" class="btn" id="ep-adj">📎 ${tiene?'Reemplazar':'Adjuntar'} PDF</button><button type="button" class="btn warn" id="ep-qui" ${tiene?'':'disabled'}>🗑️ Quitar</button></div><div class="frm-btns"><button class="btn pri" type="submit">💾 Guardar</button><button class="btn" type="button" data-act="close-modal">Cancelar</button></div></form>`);
