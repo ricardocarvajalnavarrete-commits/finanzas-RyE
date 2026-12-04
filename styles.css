@@ -15,9 +15,8 @@ header{position:sticky;top:0;z-index:40;display:flex;justify-content:space-betwe
 .brand small{opacity:.85;font-weight:400;margin-left:4px}
 .hdr-r{display:flex;gap:8px;align-items:center}
 #btn-lock{background:rgba(255,255,255,.15);color:#fff;border:none}
-nav{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line);
-  position:sticky;top:49px;z-index:35;-webkit-overflow-scrolling:touch}
-nav::-webkit-scrollbar{display:none}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line);
+  position:sticky;top:49px;z-index:35}
 .nbtn{flex:0 0 auto;padding:7px 13px;border-radius:99px;border:1px solid var(--line);background:#fff;
   cursor:pointer;font-size:.88em;color:var(--mut);white-space:nowrap}
 .nbtn.on{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:600}
