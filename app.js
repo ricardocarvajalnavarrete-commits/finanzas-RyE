@@ -775,7 +775,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   case 'doc-deuda':docModal(id);break;   case 'new-cargo':cargoModal(id);break;   case 'inf-deuda':generarInformeDeudaPDF(id);break;   case 'del-cargo':confirmDlg('🗑️ Eliminar cargo','Se restará del saldo y del total de la deuda. ¿Continuar?',()=>{const c=(db.cargos||[]).find(x=>x.id===id);if(!c)return;const dd=debtById(c.deudaId);if(dd){dd.saldoTotal=Math.max(0,(dd.saldoTotal??dd.montoTotal)-c.monto);dd.montoTotal=Math.max(0,(dd.montoTotal||0)-c.monto);}db.cargos=db.cargos.filter(x=>x.id!==id);save();render();toast('🗑️ Cargo eliminado');cargoModal(c.deudaId);});break;
    case 'img2pdf':conversorImgPDF();break;
 case 'comp-deuda':{const ps=db.pagos.filter(x=>x.deudaId===id).sort((a,b)=>a.fecha<b.fecha?1:-1);if(!ps.length)return toast('⚠️ Registra un pago para adjuntar su comprobante');compModal(ps[0].id);break;}
-case 'comp-pago':compModal(id);break;  case 'arch-deuda':archToggle(db.deudas,id,'Deuda');break;case 'rest-deuda':archToggle(db.deudas,id,'Deuda');break;
+case 'comp-pago':compModal(id);break;
+case 'edit-pago':openEditPago(id);break;
+case 'arch-pago':archToggle(db.pagos,id,'Pago');break;
+case 'rest-pago':archToggle(db.pagos,id,'Pago');break;
+case 'toggle-arch-pagos':pagoVerArch=!pagoVerArch;renderPagos();break;  case 'arch-deuda':archToggle(db.deudas,id,'Deuda');break;case 'rest-deuda':archToggle(db.deudas,id,'Deuda');break;
   case 'del-deuda':confirmDlg('🗑️ Eliminar','¿Eliminar definitivamente?',()=>{const dd=debtById(id);if(dd){const otroD=db.deudas.find(x=>x.id!==id&&x.docPath&&x.docPath===dd.docPath);const otroC=db.deudas.find(x=>x.id!==id&&x.compPath&&x.compPath===dd.compPath);if(dd.docPath&&!otroD)docDelete(dd.docPath);if(dd.compPath&&!otroC)compDelete(dd.compPath);}docDel(id);docDel(id+'_comp');db.deudas=db.deudas.filter(d=>d.id!==id);save();render();});break;
   case 'filter-deuda':deudaFilter=id;renderDeudas();break;case 'clear-deuda-filtros':deudaBusca='';deudaFiltroAc='todos';renderDeudas();break;case 'toggle-arch-deudas':deudaVerArch=!deudaVerArch;renderDeudas();break;
 case 'clear-pagos-filtros':pagoBusca='';pagoFiltroMes='todos';pagoFiltroTipo='todos';pagoFiltroAcreedor='todos';renderPagos();break;
